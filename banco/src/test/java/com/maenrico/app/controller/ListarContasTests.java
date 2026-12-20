@@ -48,9 +48,8 @@ class ListarContasTests {
         String deAna = corpo(com(token("ana", "profile"), listarContas()));
 
         assertThat((Boolean) JsonPath.read(deAna, "$.result.isError")).isTrue();
-        // A biblioteca MCP repete a mensagem numa segunda linha.
-        assertThat(((String) JsonPath.read(deAna, "$.result.content[0].text")).lines().distinct())
-                .containsExactly("Acesso recusado: o token não tem a permissão contas:ler.");
+        assertThat((String) JsonPath.read(deAna, "$.result.content[0].text"))
+                .isEqualTo("Acesso recusado.\nO token não tem a permissão contas:ler.");
         assertThat(corpo(com(token("bia", "profile"), listarContas()))).isEqualTo(deAna);
     }
 

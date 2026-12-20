@@ -32,7 +32,7 @@ final class ChamadaMcp {
                 {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}""");
     }
 
-    private static MockHttpServletRequestBuilder mcp(String corpo) {
+    static MockHttpServletRequestBuilder mcp(String corpo) {
         return post("/mcp").contentType(MediaType.APPLICATION_JSON)
                 .accept(MediaType.APPLICATION_JSON, MediaType.TEXT_EVENT_STREAM)
                 .content(corpo);

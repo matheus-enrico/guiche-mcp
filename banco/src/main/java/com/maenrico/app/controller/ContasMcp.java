@@ -31,7 +31,9 @@ class ContasMcp {
     private static UUID pessoaCom(String permissao) {
         Authentication autenticacao = SecurityContextHolder.getContext().getAuthentication();
         if (autenticacao.getAuthorities().stream().noneMatch(a -> ("SCOPE_" + permissao).equals(a.getAuthority()))) {
-            throw new AccessDeniedException("Acesso recusado: o token não tem a permissão " + permissao + ".");
+            // A biblioteca MCP responde com a mensagem da exceção e, na linha seguinte, a da causa.
+            throw new AccessDeniedException("Acesso recusado.",
+                    new AccessDeniedException("O token não tem a permissão " + permissao + "."));
         }
         return UUID.fromString(autenticacao.getName());
     }
