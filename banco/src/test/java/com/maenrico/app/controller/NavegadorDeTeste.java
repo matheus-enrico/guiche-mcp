@@ -51,32 +51,63 @@ final class NavegadorDeTeste {
                 HttpResponse.BodyHandlers.ofString());
     }
 
-    /** Preenche a tela de login aberta antes e devolve o código que chegou ao endereço de retorno. */
-    String entra(HttpResponse<String> tela, String pessoa) throws IOException, InterruptedException {
+    /** Preenche a tela de login aberta antes e devolve a resposta do envio do formulário. */
+    HttpResponse<String> enviaLogin(HttpResponse<String> tela, String usuario, String senha)
+            throws IOException, InterruptedException {
         Matcher acao = FORMULARIO.matcher(tela.body());
         if (!acao.find()) {
             throw new IllegalStateException("O Keycloak não mostrou a tela de login: " + tela.statusCode());
         }
-        HttpResponse<String> resposta = envia(acao.group(1).replace("&amp;", "&"),
-                Map.of("username", pessoa, "password", pessoa));
+        return envia(acao.group(1).replace("&amp;", "&"), Map.of("username", usuario, "password", senha));
+    }
+
+    /** Preenche a tela de login aberta antes e devolve o destino do redirecionamento. */
+    String entraERecebeDestino(HttpResponse<String> tela, String pessoa) throws IOException, InterruptedException {
+        HttpResponse<String> resposta = enviaLogin(tela, pessoa, pessoa);
         String destino = resposta.headers().firstValue("Location").orElse("");
+        if (!destino.startsWith(RETORNO + "?")) {
+            throw new IllegalStateException("O login não voltou para o endereço de retorno: " + resposta.statusCode());
+        }
+        return destino;
+    }
+
+    /** Preenche a tela de login aberta antes e devolve o código que chegou ao endereço de retorno. */
+    String entra(HttpResponse<String> tela, String pessoa) throws IOException, InterruptedException {
+        return extraiCodigo(entraERecebeDestino(tela, pessoa));
+    }
+
+    static String extraiCodigo(String destino) {
         Matcher codigo = CODIGO.matcher(destino);
-        if (!destino.startsWith(RETORNO + "?") || !codigo.find()) {
-            throw new IllegalStateException("O login não voltou com código: " + resposta.statusCode());
+        if (!codigo.find()) {
+            throw new IllegalStateException("O redirecionamento não trouxe código: " + destino);
         }
         return codigo.group(1);
     }
 
     Map<String, Object> trocaPorToken(String enderecoDoToken, String codigo, String recurso)
             throws IOException, InterruptedException {
+        return JsonPath.read(trocaPorTokenBruto(enderecoDoToken, codigo, recurso).body(), "$");
+    }
+
+    HttpResponse<String> trocaPorTokenBruto(String enderecoDoToken, String codigo, String recurso)
+            throws IOException, InterruptedException {
+        return troca(enderecoDoToken, codigo, recurso, RETORNO, verificador);
+    }
+
+    HttpResponse<String> troca(String enderecoDoToken, String codigo, String recurso, String retorno,
+            String verificadorDoPedido) throws IOException, InterruptedException {
         Map<String, String> pedido = new LinkedHashMap<>();
         pedido.put("grant_type", "authorization_code");
         pedido.put("client_id", CLIENTE);
         pedido.put("code", codigo);
-        pedido.put("redirect_uri", RETORNO);
-        pedido.put("code_verifier", verificador);
-        pedido.put("resource", recurso);
-        return JsonPath.read(envia(enderecoDoToken, pedido).body(), "$");
+        pedido.put("redirect_uri", retorno);
+        if (verificadorDoPedido != null) {
+            pedido.put("code_verifier", verificadorDoPedido);
+        }
+        if (recurso != null) {
+            pedido.put("resource", recurso);
+        }
+        return envia(enderecoDoToken, pedido);
     }
 
     HttpResponse<String> envia(String endereco, Map<String, String> campos) throws IOException, InterruptedException {
