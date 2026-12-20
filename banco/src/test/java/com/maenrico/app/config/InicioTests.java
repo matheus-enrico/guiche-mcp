@@ -6,7 +6,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.maenrico.app.AppApplication;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.SpringApplication;
@@ -26,10 +25,11 @@ class InicioTests {
         banco.execute("DROP SCHEMA IF EXISTS inicio CASCADE");
     }
 
-    @Test
-    void emLocalhostCarregaAsContasEReiniciarNaoAsDuplica() {
-        sobe("http://localhost:8080").close();
-        sobe("http://localhost:8080").close();
+    @ParameterizedTest
+    @ValueSource(strings = {"http://localhost:8080", "http://localhost:18080"})
+    void emLocalhostCarregaAsContasEReiniciarNaoAsDuplica(String endereco) {
+        sobe(endereco).close();
+        sobe(endereco).close();
 
         assertThat(banco.queryForList("SELECT numero FROM inicio.conta ORDER BY numero", String.class))
                 .containsExactly("1001-1", "1002-2", "2001-1");
@@ -38,7 +38,8 @@ class InicioTests {
 
     @ParameterizedTest
     @ValueSource(strings = {"https://banco.exemplo.test", "https://localhost.exemplo.test",
-        "https://banco.exemplo.test/localhost"})
+        "https://banco.exemplo.test/localhost", "https://localhost@banco.exemplo.test",
+        "https://banco.exemplo.test?host=localhost", "http://127.0.0.1:8080"})
     void emOutroEnderecoNaoCriaPessoaNemConta(String endereco) {
         sobe(endereco).close();
 
@@ -47,7 +48,7 @@ class InicioTests {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"", "http://localhost:8080/", "localhost:8080"})
+    @ValueSource(strings = {"", "http://", "http://localhost:8080/", "localhost:8080", "ftp://localhost:8080"})
     void semEnderecoValidoNaoSobeEDizOQueFalta(String endereco) {
         assertThatThrownBy(() -> sobe(endereco).close()).hasStackTraceContaining("defina URL_BANCO");
     }

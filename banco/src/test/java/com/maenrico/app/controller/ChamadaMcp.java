@@ -17,11 +17,25 @@ final class ChamadaMcp {
     }
 
     static MockHttpServletRequestBuilder listarContas(String argumentos) {
+        return mcp("""
+                {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                 "params": {"name": "listar_contas", "arguments": %s}}""".formatted(argumentos));
+    }
+
+    static MockHttpServletRequestBuilder listarContasSemArgumentos() {
+        return mcp("""
+                {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "listar_contas"}}""");
+    }
+
+    static MockHttpServletRequestBuilder listarFerramentas() {
+        return mcp("""
+                {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}""");
+    }
+
+    private static MockHttpServletRequestBuilder mcp(String corpo) {
         return post("/mcp").contentType(MediaType.APPLICATION_JSON)
                 .accept(MediaType.APPLICATION_JSON, MediaType.TEXT_EVENT_STREAM)
-                .content("""
-                        {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
-                         "params": {"name": "listar_contas", "arguments": %s}}""".formatted(argumentos));
+                .content(corpo);
     }
 
     static MockHttpServletRequestBuilder com(String token, MockHttpServletRequestBuilder pedido) {

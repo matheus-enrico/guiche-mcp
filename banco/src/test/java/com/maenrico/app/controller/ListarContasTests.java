@@ -2,6 +2,8 @@ package com.maenrico.app.controller;
 
 import static com.maenrico.app.controller.ChamadaMcp.com;
 import static com.maenrico.app.controller.ChamadaMcp.listarContas;
+import static com.maenrico.app.controller.ChamadaMcp.listarContasSemArgumentos;
+import static com.maenrico.app.controller.ChamadaMcp.listarFerramentas;
 import static com.maenrico.app.controller.KeycloakDeTeste.mudaCadastro;
 import static com.maenrico.app.controller.KeycloakDeTeste.token;
 import static com.maenrico.app.controller.KeycloakDeTeste.tokenSemRecurso;
@@ -9,7 +11,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import com.nimbusds.jwt.SignedJWT;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
@@ -77,6 +81,25 @@ class ListarContasTests {
         assertThat(troca.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(troca.getBody()).contains("pessoa_id", "error-user-attribute-read-only");
         assertThat(texto(com(token("ana", "contas:ler"), listarContas()))).isEqualTo(CONTAS_DE_ANA);
+    }
+
+    @Test
+    void anunciaFerramentaSemParametroDeIdentidadeEAceitaChamadaSemArgumentos() throws Exception {
+        String token = token("ana", "contas:ler");
+        String catalogo = corpo(com(token, listarFerramentas()));
+
+        List<String> nomes = JsonPath.read(catalogo, "$.result.tools[*].name");
+        Map<String, Object> propriedades = JsonPath.read(catalogo, "$.result.tools[0].inputSchema.properties");
+        assertThat(nomes).containsExactly("listar_contas");
+        assertThat(propriedades).isEmpty();
+        assertThat(texto(com(token, listarContasSemArgumentos()))).isEqualTo(CONTAS_DE_ANA);
+    }
+
+    @Test
+    void tokenEmitidoPeloKeycloakTemValidadeDeCincoMinutos() throws Exception {
+        var claims = SignedJWT.parse(token("ana", "contas:ler")).getJWTClaimsSet();
+        Duration validade = Duration.between(claims.getIssueTime().toInstant(), claims.getExpirationTime().toInstant());
+        assertThat(validade).isEqualTo(Duration.ofMinutes(5));
     }
 
     private String texto(MockHttpServletRequestBuilder pedido) throws Exception {
