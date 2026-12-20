@@ -27,6 +27,8 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Date;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -108,6 +110,21 @@ class TokenRecusadoTests {
         String outro = "https://outro.exemplo.test/mcp";
         recusa(valido().audience(List.of(KeycloakDeTeste.RECURSO, outro)).build(), CHAVE);
         recusa(valido().audience(List.of(outro, KeycloakDeTeste.RECURSO)).build(), CHAVE);
+        recusa(valido().audience(List.of(KeycloakDeTeste.RECURSO, KeycloakDeTeste.RECURSO)).build(), CHAVE);
+        recusa(valido().audience(List.of(KeycloakDeTeste.RECURSO, "")).build(), CHAVE);
+        recusa(valido().audience(KeycloakDeTeste.RECURSO.toUpperCase(Locale.ROOT)).build(), CHAVE);
+        recusa(valido().audience(" " + KeycloakDeTeste.RECURSO + " ").build(), CHAVE);
+        recusa(valido().claim("aud", 123).build(), CHAVE);
+        recusa(valido().claim("aud", true).build(), CHAVE);
+        recusa(valido().claim("aud", Map.of("url", KeycloakDeTeste.RECURSO)).build(), CHAVE);
+    }
+
+    @Test
+    void aceitaAudienciaComoListaDeUmUnicoEndereco() throws Exception {
+        String token = assinado(valido().audience(List.of(KeycloakDeTeste.RECURSO)).build(), CHAVE);
+        String corpo = mvc.perform(com(token, listarContas())).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        assertThat(corpo).contains("1001-1", "1002-2");
     }
 
     @Test
