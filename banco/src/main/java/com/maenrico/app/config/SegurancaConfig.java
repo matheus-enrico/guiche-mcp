@@ -1,5 +1,6 @@
 package com.maenrico.app.config;
 
+import java.util.List;
 import java.util.UUID;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -9,7 +10,6 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.security.oauth2.jwt.JwtAudienceValidator;
 import org.springframework.security.oauth2.jwt.JwtClaimValidator;
 import org.springframework.security.oauth2.server.resource.web.BearerTokenAuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
@@ -38,9 +38,10 @@ class SegurancaConfig {
                 .build();
     }
 
+    /** O JwtAudienceValidator aceitaria um token que vale também em outro serviço: aqui o aud é só este endereço. */
     @Bean
-    OAuth2TokenValidator<Jwt> feitoParaEsteServidor(BancoProperties banco) {
-        return new JwtAudienceValidator(banco.recurso());
+    OAuth2TokenValidator<Jwt> feitoSoParaEsteServidor(BancoProperties banco) {
+        return new JwtClaimValidator<List<String>>("aud", List.of(banco.recurso())::equals);
     }
 
     @Bean

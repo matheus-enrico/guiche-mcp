@@ -104,6 +104,13 @@ class TokenRecusadoTests {
     }
 
     @Test
+    void recusaTokenDestinadoTambemAOutroEndereco() throws Exception {
+        String outro = "https://outro.exemplo.test/mcp";
+        recusa(valido().audience(List.of(KeycloakDeTeste.RECURSO, outro)).build(), CHAVE);
+        recusa(valido().audience(List.of(outro, KeycloakDeTeste.RECURSO)).build(), CHAVE);
+    }
+
+    @Test
     void naoTiraDoPedidoOEnderecoAceito() throws Exception {
         String token = assinado(valido().audience("https://outro.exemplo.test/mcp").build(), CHAVE);
         mvc.perform(com(token, listarContas()).header("Host", "outro.exemplo.test")
