@@ -54,6 +54,13 @@
       "attributes": {
         "include.in.token.scope": "true"
       }
+    },
+    {
+      "name": "extrato:ler",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true"
+      }
     }
   ],
   "clients": [
@@ -69,6 +76,44 @@
       "attributes": {
         "resource_url": "${URL_BANCO}/mcp"
       }
+    },
+    {
+      "clientId": "claude-code",
+      "name": "Claude Code",
+      "description": "Login pelo navegador, com PKCE, para o Claude Code",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://localhost:8765/callback"
+      ],
+      "webOrigins": [],
+      "defaultClientScopes": [
+        "basic",
+        "profile"
+      ],
+      "optionalClientScopes": [
+        "contas:ler",
+        "extrato:ler"
+      ],
+      "fullScopeAllowed": false,
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": ""
+      },
+      "protocolMappers": [
+        {
+          "name": "banco",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "banco",
+            "access.token.claim": "true"
+          }
+        }
+      ]
     },
     {
       "clientId": "testes",
