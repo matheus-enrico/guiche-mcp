@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -21,6 +22,9 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 @ExtendWith(OutputCaptureExtension.class)
 class ErroForaDasFerramentasTests {
+
+    private static final String[] ACCEPTS = {"text/html", "application/json", "*/*", "text/event-stream",
+        "image/png", "application/json, text/event-stream"};
 
     @LocalServerPort
     int porta;
@@ -44,6 +48,71 @@ class ErroForaDasFerramentasTests {
 
         assertThat(resposta.statusCode()).isEqualTo(401);
         confereSemDetalhe(resposta);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"GET, /nao-existe", "GET, /", "POST, /nao-existe", "GET, /mcp/extra", "GET, /error",
+        "DELETE, /error"})
+    void rotaInexistenteRespondeMensagemSimplesEmQualquerAccept(String metodo, String rota) throws Exception {
+        String credencial = token("ana", "contas:ler");
+
+        for (String aceita : ACCEPTS) {
+            HttpResponse<String> resposta = pede(metodo, rota, credencial, aceita, "text/plain", "abc");
+
+            assertThat(resposta.statusCode()).as(aceita).isEqualTo(404);
+            confereMensagemSimples(resposta);
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"abc", "{\"jsonrpc\": \"2.0\", \"id\": 1, \"method\": \"tools/list\"}"})
+    void multipartSemBoundaryEhErroDoPedido(String corpo) throws Exception {
+        String credencial = token("ana", "contas:ler");
+
+        for (String aceita : ACCEPTS) {
+            HttpResponse<String> resposta = pede("POST", "/mcp", credencial, aceita, "multipart/form-data", corpo);
+
+            assertThat(resposta.statusCode()).as(aceita).isBetween(400, 499);
+            // Sem os dois tipos do MCP no Accept, o transporte recusa com 400 e corpo vazio, como em
+            // PedidoMalformadoTests; com eles, o pedido chega ao transporte e recebe o erro JSON-RPC.
+            if (aceita.contains("text/event-stream") && aceita.contains("application/json")) {
+                confereMensagemSimples(resposta);
+            } else {
+                confereSemDetalhe(resposta);
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"not-a-valid-accept", "invalid/header;q=abc", "text/html;q=", "*/*;charset=\"x"})
+    void acceptInvalidoEhErroDoPedido(String aceita) throws Exception {
+        String credencial = token("ana", "contas:ler");
+
+        for (String rota : new String[] {"/mcp", "/nao-existe"}) {
+            HttpResponse<String> resposta = pede("POST", rota, credencial, aceita, "application/json",
+                    "{\"jsonrpc\": \"2.0\", \"id\": 1, \"method\": \"tools/list\"}");
+
+            assertThat(resposta.statusCode()).as(rota).isEqualTo("/mcp".equals(rota) ? 400 : 404);
+            confereMensagemSimples(resposta);
+        }
+    }
+
+    private static void confereMensagemSimples(HttpResponse<String> resposta) {
+        confereSemDetalhe(resposta);
+        assertThat(resposta.body()).as(resposta.toString()).isNotBlank().doesNotContainIgnoringCase("whitelabel")
+                .doesNotContainIgnoringCase("spring").doesNotContainIgnoringCase("<html")
+                .doesNotContain("/error", "999", "None", "Internal Server Error", "\"path\"", "timestamp");
+    }
+
+    private HttpResponse<String> pede(String metodo, String rota, String credencial, String aceita, String tipo,
+            String corpo) throws Exception {
+        try (HttpClient http = HttpClient.newHttpClient()) {
+            return http.send(HttpRequest.newBuilder(URI.create("http://localhost:" + porta + rota))
+                    .header("Authorization", "Bearer " + credencial).header("Accept", aceita)
+                    .header("Content-Type", tipo)
+                    .method(metodo, HttpRequest.BodyPublishers.ofString(corpo)).build(),
+                    HttpResponse.BodyHandlers.ofString());
+        }
     }
 
     private static void confereSemDetalhe(HttpResponse<String> resposta) {
