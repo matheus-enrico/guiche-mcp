@@ -18,6 +18,10 @@ public class Lancamento {
     protected Lancamento() {
     }
 
+    public long getId() {
+        return id;
+    }
+
     public LocalDate getData() {
         return data;
     }

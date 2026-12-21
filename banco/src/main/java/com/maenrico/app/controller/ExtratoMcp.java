@@ -1,6 +1,7 @@
 package com.maenrico.app.controller;
 
 import com.maenrico.app.controller.dto.ExtratoResposta;
+import com.maenrico.app.model.CodigoContinuacaoRecusadoException;
 import com.maenrico.app.model.ContaNaoEncontradaException;
 import com.maenrico.app.model.PeriodoInvalidoException;
 import com.maenrico.app.service.ExtratoService;
@@ -23,9 +24,9 @@ class ExtratoMcp {
             + "período, do mais recente ao mais antigo, com data, descrição, valor em reais (BRL, com ponto antes dos "
             + "centavos) e direção (entrada ou saída). As datas usam o formato AAAA-MM-DD, e os dias inicial e final "
             + "entram inteiros. Sem datas, consulta os últimos 30 dias, contando hoje. Traz até 20 lançamentos, ou "
-            + "quantos o limite pedir, no máximo 50. haMais verdadeiro significa que o período tem mais lançamentos "
-            + "do que os que vieram: peça um período menor ou um limite maior. Os números das contas estão em "
-            + "listar_contas.",
+            + "quantos o limite pedir, no máximo 50. haMais verdadeiro significa que o período tem mais lançamentos: "
+            + "para ver os próximos, repita o pedido com o mesmo numero e o codigoContinuacao da resposta, até haMais "
+            + "vir falso. Os números das contas estão em listar_contas.",
             annotations = @McpTool.McpAnnotations(readOnlyHint = true, destructiveHint = false, idempotentHint = true,
                     openWorldHint = false))
     ExtratoResposta verExtrato(
@@ -39,14 +40,21 @@ class ExtratoMcp {
             String dataFinal,
             @McpToolParam(required = false, description = "Quantos lançamentos trazer, de 1 a 50. Sem ele, até 20. "
                     + "Acima de 50, vêm no máximo 50.")
-            Integer limite) {
+            Integer limite,
+            @McpToolParam(required = false, description = "Para continuar um extrato: o codigoContinuacao da resposta "
+                    + "anterior, sem mudar nada. Ele já guarda o período, então deixe as datas de fora. Só vale para "
+                    + "a mesma conta.")
+            String codigoContinuacao) {
         UUID pessoa = PessoaAutenticada.com("extrato:ler");
         CamposMcp.confereNumero(numero);
         LocalDate inicio = CamposMcp.data("dataInicial", dataInicial);
         LocalDate fim = CamposMcp.data("dataFinal", dataFinal);
         CamposMcp.confereLimite(limite);
         try {
-            return ExtratoResposta.de(numero, extratos.consultar(pessoa, numero, inicio, fim, limite));
+            return ExtratoResposta.de(numero, extratos.consultar(pessoa, numero, inicio, fim, limite,
+                    codigoContinuacao));
+        } catch (CodigoContinuacaoRecusadoException e) {
+            throw new IllegalArgumentException("Código de continuação recusado.", e);
         } catch (PeriodoInvalidoException e) {
             throw new IllegalArgumentException("Período inválido.", e);
         } catch (ContaNaoEncontradaException e) {

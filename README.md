@@ -10,9 +10,25 @@ Servidor MCP de estudo e portfólio. Um agente de IA, como o Claude Code, consul
 - Ferramentas MCP:
   - `listar_contas`: lista as contas da pessoa. Pede o escopo `contas:ler`.
   - `ver_saldo`: recebe o `numero` de uma delas e devolve o saldo em reais (`{"numero":"1001-1","saldo":"1234.56","moeda":"BRL"}`). Pede `contas:ler`.
-  - `ver_extrato`: recebe o `numero` e devolve os lançamentos de um período, do mais recente ao mais antigo. Pede `extrato:ler`. São opcionais `dataInicial` e `dataFinal` (`AAAA-MM-DD`, os dois dias entram; sem elas, os últimos 30 dias, contando hoje) e `limite` (20 se omitido, no máximo 50). `haMais` diz se o período tem mais lançamentos do que os que vieram.
+  - `ver_extrato`: recebe o `numero` e devolve os lançamentos de um período, do mais recente ao mais antigo. Pede `extrato:ler`. São opcionais `dataInicial` e `dataFinal` (`AAAA-MM-DD`, os dois dias entram; sem elas, os últimos 30 dias, contando hoje) e `limite` (20 se omitido, no máximo 50). `haMais` diz se o período tem mais lançamentos do que os que vieram; se tem, vem também o `codigoContinuacao` ([como continuar](#continuar-um-extrato)).
 
 Quem está pedindo sai sempre do token (`sub`), nunca de um identificador enviado pelo agente. O token tem de ter sido feito exatamente para `URL_BANCO + "/mcp"` (Resource Indicators, RFC 8707) e vale 5 minutos. O servidor confere o token sozinho, sem consultar o Keycloak a cada chamada, então uma revogação só pega quando o token vence.
+
+### Continuar um extrato
+Quando `haMais` é verdadeiro, repita o pedido com o mesmo `numero` e o `codigoContinuacao` da última resposta, até `haMais` vir falso. A última página não traz código.
+
+```json
+{"numero": "1001-1", "limite": 50}
+{"numero": "1001-1", "limite": 50, "codigoContinuacao": "<o código da resposta anterior>"}
+```
+
+- **Período:** o código guarda o da primeira página, mesmo que o dia vire. Deixe as datas de fora. Se mandar alguma, ela tem de ser igual à do código; se for diferente, o pedido é recusado.
+- **Limite:** não fica no código. Cada página usa o que vier no pedido, ou 20.
+- **Lançamentos novos:** a página seguinte parte do último lançamento entregue, então nada se repete nem se perde. Um lançamento gravado depois, num trecho que você já passou, só aparece numa consulta nova.
+- **Recusa:** o código só vale para a mesma pessoa, conta e período. Alterado, ou usado fora disso, é recusado com uma mensagem única, que não diz o motivo. O token e a permissão `extrato:ler` são conferidos em cada página.
+- **Reinício:** o código é assinado com uma chave sorteada a cada início do servidor, que fica só na memória. Depois de reiniciar, os códigos antigos são recusados: recomece sem o código. Pelo mesmo motivo, um código não vale em outra instância do servidor.
+
+O código não é cifrado. Ele traz as datas do período e a data e o identificador do último lançamento, mas não a pessoa, a conta, a descrição nem o valor.
 
 ## Como rodar
 Precisa de Docker, Java 21 e Maven. Pela raiz do projeto:

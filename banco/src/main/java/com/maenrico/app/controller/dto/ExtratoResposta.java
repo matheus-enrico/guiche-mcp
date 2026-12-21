@@ -9,6 +9,7 @@ import java.util.List;
 /** O valor vai em texto, como o saldo, e sempre positivo: quem diz se entrou ou saiu é a direção. */
 public record ExtratoResposta(String numero, String dataInicial, String dataFinal, String moeda,
         List<LancamentoResposta> lancamentos, boolean haMais,
+        @JsonInclude(JsonInclude.Include.NON_NULL) String codigoContinuacao,
         @JsonInclude(JsonInclude.Include.NON_NULL) String aviso) {
 
     public record LancamentoResposta(String data, String descricao, String valor, String direcao) {
@@ -22,13 +23,13 @@ public record ExtratoResposta(String numero, String dataInicial, String dataFina
     public static ExtratoResposta de(String numero, Extrato extrato) {
         return new ExtratoResposta(numero, extrato.dataInicial().toString(), extrato.dataFinal().toString(), "BRL",
                 extrato.lancamentos().stream().map(LancamentoResposta::de).toList(), extrato.haMais(),
-                aviso(extrato));
+                extrato.codigoContinuacao(), aviso(extrato));
     }
 
     private static String aviso(Extrato extrato) {
         if (extrato.haMais()) {
-            return "Há mais lançamentos neste período do que os que vieram. Para ver outros, peça um período menor ou "
-                    + "um limite maior, até 50.";
+            return "Há mais lançamentos neste período. Para ver os próximos, repita o pedido com o mesmo numero e este "
+                    + "codigoContinuacao.";
         }
         return extrato.lancamentos().isEmpty() ? "Não houve lançamentos neste período." : null;
     }

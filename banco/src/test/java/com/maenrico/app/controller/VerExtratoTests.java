@@ -137,8 +137,8 @@ class VerExtratoTests {
 
         assertThat(descricoes(extrato)).hasSize(quantos).startsWith("Item 51");
         assertThat(JsonPath.<Boolean>read(extrato, "$.haMais")).isTrue();
-        assertThat(JsonPath.<String>read(extrato, "$.aviso")).isEqualTo("Há mais lançamentos neste período do que os "
-                + "que vieram. Para ver outros, peça um período menor ou um limite maior, até 50.");
+        assertThat(JsonPath.<String>read(extrato, "$.aviso")).isEqualTo("Há mais lançamentos neste período. Para ver "
+                + "os próximos, repita o pedido com o mesmo numero e este codigoContinuacao.");
     }
 
     @Test
@@ -265,13 +265,12 @@ class VerExtratoTests {
         String ferramenta = "$.result.tools[?(@.name == 'ver_extrato')]";
 
         assertThat(JsonPath.<List<String>>read(catalogo, ferramenta + ".description").getFirst())
-                .contains("AAAA-MM-DD", "30 dias", "20", "50", "haMais", "BRL", "listar_contas")
-                .doesNotContainIgnoringCase("continuação");
+                .contains("AAAA-MM-DD", "30 dias", "20", "50", "haMais", "codigoContinuacao", "BRL", "listar_contas");
         Map<String, Object> entrada = JsonPath.<List<Map<String, Object>>>read(catalogo, ferramenta + ".inputSchema")
                 .getFirst();
         assertThat(entrada).containsEntry("required", List.of("numero"));
         assertThat(JsonPath.<Map<String, Object>>read(entrada, "$.properties"))
-                .containsOnlyKeys("numero", "dataInicial", "dataFinal", "limite");
+                .containsOnlyKeys("numero", "dataInicial", "dataFinal", "limite", "codigoContinuacao");
         assertThat(JsonPath.<String>read(entrada, "$.properties.limite.type")).isEqualTo("integer");
     }
 
@@ -293,16 +292,16 @@ class VerExtratoTests {
         doReturn(Instant.parse(instante)).when(relogio).instant();
     }
 
-    private static void confereDias(String extrato, String inicio, String fim) {
+    static void confereDias(String extrato, String inicio, String fim) {
         assertThat(JsonPath.<String>read(extrato, "$.dataInicial")).isEqualTo(inicio);
         assertThat(JsonPath.<String>read(extrato, "$.dataFinal")).isEqualTo(fim);
     }
 
-    private static List<String> descricoes(String extrato) {
+    static List<String> descricoes(String extrato) {
         return JsonPath.read(extrato, "$.lancamentos[*].descricao");
     }
 
-    private static void confereErro(String corpo, String mensagem) {
+    static void confereErro(String corpo, String mensagem) {
         assertThat(JsonPath.<Boolean>read(corpo, "$.result.isError")).isTrue();
         assertThat(texto(corpo)).isEqualTo(mensagem);
         assertThat(corpo).doesNotContain("segredo", "98765");
@@ -317,7 +316,7 @@ class VerExtratoTests {
         return texto(chama("ana", "extrato:ler", argumentos));
     }
 
-    private static String texto(String corpo) {
+    static String texto(String corpo) {
         return JsonPath.read(corpo, "$.result.content[0].text");
     }
 
