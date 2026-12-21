@@ -33,6 +33,12 @@ final class ChamadaMcp {
                  "params": {"name": "ver_saldo", "arguments": %s}}""".formatted(argumentos));
     }
 
+    static MockHttpServletRequestBuilder verExtrato(String argumentos) {
+        return mcp("""
+                {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                 "params": {"name": "ver_extrato", "arguments": %s}}""".formatted(argumentos));
+    }
+
     static MockHttpServletRequestBuilder listarFerramentas() {
         return mcp("""
                 {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}""");

@@ -4,6 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.maenrico.app.AppApplication;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Stream;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -53,6 +58,43 @@ class InicioTests {
                 .isEqualTo(123_456L);
     }
 
+    @Test
+    void carregaOsLancamentosFicticiosEReiniciarSoAtualizaAsDatas() {
+        sobe("http://localhost:8080").close();
+        List<Map<String, Object>> primeiraCarga = lancamentos();
+
+        assertThat(banco.queryForObject("SELECT count(*) FROM inicio.lancamento WHERE conta_numero = '1001-1'"
+                + " AND data > current_date - 29 AND data <= current_date + 1", Integer.class)).isGreaterThan(50);
+        assertThat(banco.queryForObject("SELECT count(*) - count(DISTINCT data) FROM inicio.lancamento"
+                + " WHERE conta_numero = '1001-1'", Integer.class)).isPositive();
+        assertThat(banco.queryForList("SELECT DISTINCT conta_numero || ' ' || direcao FROM inicio.lancamento"
+                + " ORDER BY 1", String.class)).containsExactly("1001-1 entrada", "1001-1 saída", "1002-2 entrada",
+                "1002-2 saída", "2001-1 entrada", "2001-1 saída");
+
+        banco.update("UPDATE inicio.lancamento SET data = data - 90");
+        sobe("http://localhost:8080").close();
+
+        assertThat(lancamentos()).isEqualTo(primeiraCarga);
+    }
+
+    /** Entre estes dois fusos há 26 horas: o dia nunca é o mesmo. */
+    @ParameterizedTest
+    @ValueSource(strings = {"Etc/GMT+12", "Pacific/Kiritimati"})
+    void asDatasDaCargaUsamOFusoConfigurado(String fuso) {
+        LocalDate antes = LocalDate.now(ZoneId.of(fuso));
+        sobe("http://localhost:8080", "--FUSO=" + fuso).close();
+
+        assertThat(banco.queryForObject("SELECT max(data) FROM inicio.lancamento", LocalDate.class))
+                .isBetween(antes, LocalDate.now(ZoneId.of(fuso)));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "Marte/Olimpo"})
+    void semFusoValidoNaoSobe(String fuso) {
+        assertThatThrownBy(() -> sobe("http://localhost:8080", "--FUSO=" + fuso).close())
+                .hasStackTraceContaining("banco.fuso");
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"https://banco.exemplo.test", "https://localhost.exemplo.test",
         "https://banco.exemplo.test/localhost", "https://localhost@banco.exemplo.test",
@@ -62,6 +104,7 @@ class InicioTests {
 
         assertThat(linhas("pessoa")).isZero();
         assertThat(linhas("conta")).isZero();
+        assertThat(linhas("lancamento")).isZero();
     }
 
     @ParameterizedTest
@@ -74,9 +117,14 @@ class InicioTests {
         return banco.queryForObject("SELECT count(*) FROM inicio." + tabela, Integer.class);
     }
 
-    private static ConfigurableApplicationContext sobe(String endereco) {
-        return SpringApplication.run(AppApplication.class, "--server.port=0", "--URL_BANCO=" + endereco,
+    private List<Map<String, Object>> lancamentos() {
+        return banco.queryForList("SELECT * FROM inicio.lancamento ORDER BY id");
+    }
+
+    private static ConfigurableApplicationContext sobe(String endereco, String... outros) {
+        return SpringApplication.run(AppApplication.class, Stream.concat(Stream.of(outros), Stream.of(
+                "--server.port=0", "--URL_BANCO=" + endereco,
                 "--spring.datasource.url=" + System.getenv("SPRING_DATASOURCE_URL") + "?currentSchema=inicio",
-                "--spring.flyway.default-schema=inicio");
+                "--spring.flyway.default-schema=inicio")).toArray(String[]::new));
     }
 }

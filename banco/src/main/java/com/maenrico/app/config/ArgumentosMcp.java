@@ -4,6 +4,7 @@ import io.modelcontextprotocol.server.McpServer;
 import io.modelcontextprotocol.server.McpStatelessServerFeatures.SyncToolSpecification;
 import io.modelcontextprotocol.spec.McpSchema.CallToolRequest;
 import io.modelcontextprotocol.spec.McpSchema.Tool;
+import java.math.BigInteger;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -45,14 +46,33 @@ class ArgumentosMcp {
                         pedido.meta())));
     }
 
-    /** Texto de outro tipo vira texto vazio, e não nulo, para a ferramenta não o confundir com campo não enviado. */
     private static Map<String, Object> convertiveis(Tool ferramenta, Map<String, Object> enviados) {
         Map<String, Object> argumentos = enviados == null ? new HashMap<>() : new HashMap<>(enviados);
         if (ferramenta.inputSchema().get("properties") instanceof Map<?, ?> campos) {
-            argumentos.replaceAll((campo, valor) -> valor != null && !(valor instanceof String)
-                    && campos.get(campo) instanceof Map<?, ?> esquema && "string".equals(esquema.get("type"))
-                            ? "" : valor);
+            argumentos.replaceAll((campo, valor) -> valor != null && campos.get(campo) instanceof Map<?, ?> esquema
+                    ? convertivel(esquema.get("type"), valor) : valor);
         }
         return argumentos;
+    }
+
+    /**
+     * Valor de outro tipo vira texto vazio ou zero, e não nulo, para a ferramenta não o confundir com campo não enviado.
+     * Por isso, campo inteiro em que zero vale precisa de outro tratamento.
+     */
+    private static Object convertivel(Object tipo, Object valor) {
+        if ("string".equals(tipo)) {
+            return valor instanceof String ? valor : "";
+        }
+        return "integer".equals(tipo) ? inteiro(valor) : valor;
+    }
+
+    /** Inteiro que não cabe em int vira o maior ou o menor que cabe. */
+    private static int inteiro(Object valor) {
+        return switch (valor) {
+            case Integer cabe -> cabe;
+            case Long grande -> Math.clamp(grande, Integer.MIN_VALUE, Integer.MAX_VALUE);
+            case BigInteger enorme -> enorme.signum() < 0 ? Integer.MIN_VALUE : Integer.MAX_VALUE;
+            default -> 0;
+        };
     }
 }
