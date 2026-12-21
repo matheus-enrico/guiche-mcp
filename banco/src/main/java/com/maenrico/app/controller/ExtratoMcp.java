@@ -3,6 +3,7 @@ package com.maenrico.app.controller;
 import com.maenrico.app.controller.dto.ExtratoResposta;
 import com.maenrico.app.model.CodigoContinuacaoRecusadoException;
 import com.maenrico.app.model.ContaNaoEncontradaException;
+import com.maenrico.app.model.PedidoRecusadoException;
 import com.maenrico.app.model.PeriodoInvalidoException;
 import com.maenrico.app.service.ExtratoService;
 import java.time.LocalDate;
@@ -54,11 +55,11 @@ class ExtratoMcp {
             return ExtratoResposta.de(numero, extratos.consultar(pessoa, numero, inicio, fim, limite,
                     codigoContinuacao));
         } catch (CodigoContinuacaoRecusadoException e) {
-            throw new IllegalArgumentException("Código de continuação recusado.", e);
+            throw new PedidoRecusadoException("Código de continuação recusado.", e);
         } catch (PeriodoInvalidoException e) {
-            throw new IllegalArgumentException("Período inválido.", e);
+            throw new PedidoRecusadoException("Período inválido.", e);
         } catch (ContaNaoEncontradaException e) {
-            throw new IllegalArgumentException("Conta não encontrada.", e);
+            throw new PedidoRecusadoException("Conta não encontrada.", e);
         }
     }
 }
