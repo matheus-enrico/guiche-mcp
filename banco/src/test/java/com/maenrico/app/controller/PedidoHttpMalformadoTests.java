@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.net.InetAddress;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -40,6 +41,18 @@ class PedidoHttpMalformadoTests {
 
         assertThat(resposta).startsWith("HTTP/1.1 400").doesNotContain("Exception", "java", "org.", "Tomcat",
                 "1001-1", credencial);
+        assertThat(log.getAll().contains(credencial)).as("token no log").isFalse();
+        assertThat(log.getAll().contains("1001-1")).as("número de conta no log").isFalse();
+    }
+
+    /** O Tomcat lê este pedido, mas registra o cookie que não conseguiu entender. */
+    @Test
+    void cookieMalformadoNaoDeixaTokenOuContaNoLog(CapturedOutput log) throws Exception {
+        String credencial = token("ana", "contas:ler");
+
+        envia("GET /mcp HTTP/1.1\r\nHost: localhost\r\nAuthorization: Bearer " + credencial
+                + "\r\nCookie: conta=1001-1\"" + credencial + "\"x\r\nConnection: close\r\n\r\n");
+
         assertThat(log.getAll().contains(credencial)).as("token no log").isFalse();
         assertThat(log.getAll().contains("1001-1")).as("número de conta no log").isFalse();
     }
