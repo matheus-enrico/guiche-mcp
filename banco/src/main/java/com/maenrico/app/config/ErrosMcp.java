@@ -4,6 +4,8 @@ import io.modelcontextprotocol.json.jackson3.JacksonMcpJsonMapper;
 import io.modelcontextprotocol.spec.McpError;
 import io.modelcontextprotocol.spec.McpSchema.ErrorCodes;
 import io.modelcontextprotocol.spec.McpSchema.JSONRPCResponse.JSONRPCError;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.ai.mcp.customizer.McpServerCustomizer;
 import org.springframework.ai.mcp.server.webmvc.transport.WebMvcStatelessServerTransport;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -23,6 +25,8 @@ import tools.jackson.databind.module.SimpleModule;
 @Configuration
 class ErrosMcp {
 
+    private static final Logger LOG = LoggerFactory.getLogger(ErrosMcp.class);
+
     /** O Spring Boot soma este módulo ao JSON das rotas, por onde saem as exceções do transporte. */
     @Bean
     JacksonModule errosDoProtocolo() {
@@ -38,11 +42,20 @@ class ErrosMcp {
                 new JacksonMcpJsonMapper(json.rebuild().addModule(errosDoProtocolo).build()));
     }
 
-    /** A exceção não diz de qual pedido veio: nesse caso o JSON-RPC manda o id nulo. */
+    /**
+     * A exceção não diz de qual pedido veio: nesse caso o JSON-RPC manda o id nulo. O registro é aqui porque o da
+     * biblioteca repete o pedido, e por isso está desligado em application.properties.
+     */
     private static class Excecao extends ValueSerializer<McpError> {
 
         @Override
         public void serialize(McpError erro, JsonGenerator json, SerializationContext contexto) {
+            int codigo = erro.getJsonRpcError().code();
+            if (codigo == ErrorCodes.INTERNAL_ERROR) {
+                LOG.error("Erro interno no protocolo MCP", FalhaSemDados.de(erro));
+            } else {
+                LOG.warn("Pedido recusado no protocolo MCP, código {}", codigo);
+            }
             json.writeStartObject();
             json.writeStringProperty("jsonrpc", "2.0");
             json.writeNullProperty("id");

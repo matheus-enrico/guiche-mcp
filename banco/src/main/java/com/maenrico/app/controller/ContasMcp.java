@@ -5,6 +5,7 @@ import com.maenrico.app.controller.dto.ContasResposta.ContaResposta;
 import com.maenrico.app.controller.dto.SaldoResposta;
 import com.maenrico.app.model.Conta;
 import com.maenrico.app.model.ContaNaoEncontradaException;
+import com.maenrico.app.model.PedidoRecusadoException;
 import com.maenrico.app.service.ContaService;
 import java.util.UUID;
 import org.springframework.ai.mcp.annotation.McpTool;
@@ -40,7 +41,7 @@ class ContasMcp {
             Conta conta = contas.consultar(pessoa, numero);
             return SaldoResposta.emReais(conta.getNumero(), conta.getSaldoCentavos());
         } catch (ContaNaoEncontradaException e) {
-            throw new IllegalArgumentException("Conta não encontrada.", e);
+            throw new PedidoRecusadoException("Conta não encontrada.", e);
         }
     }
 }

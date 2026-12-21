@@ -1,5 +1,6 @@
 package com.maenrico.app.controller;
 
+import com.maenrico.app.model.PedidoRecusadoException;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.regex.Pattern;
@@ -31,7 +32,7 @@ final class CamposMcp {
             }
         } catch (DateTimeParseException naoExisteNoCalendario) {
             // Suprimida, e não causa: a biblioteca MCP mostraria a mensagem dela, que repete o que veio.
-            IllegalArgumentException recusa = dataInvalida(campo);
+            PedidoRecusadoException recusa = dataInvalida(campo);
             recusa.addSuppressed(naoExisteNoCalendario);
             throw recusa;
         }
@@ -44,13 +45,13 @@ final class CamposMcp {
         }
     }
 
-    private static IllegalArgumentException dataInvalida(String campo) {
+    private static PedidoRecusadoException dataInvalida(String campo) {
         return invalido(campo, "Informe uma data que exista, no formato AAAA-MM-DD, ou deixe o campo de fora. "
                 + "Exemplo: 2026-01-31.");
     }
 
     /** A biblioteca MCP responde com a mensagem da exceção e, na linha seguinte, a da causa. */
-    private static IllegalArgumentException invalido(String campo, String correcao) {
-        return new IllegalArgumentException("Campo " + campo + " inválido.", new IllegalArgumentException(correcao));
+    private static PedidoRecusadoException invalido(String campo, String correcao) {
+        return new PedidoRecusadoException("Campo " + campo + " inválido.", new IllegalArgumentException(correcao));
     }
 }
