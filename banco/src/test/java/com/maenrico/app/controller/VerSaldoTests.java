@@ -90,6 +90,25 @@ class VerSaldoTests {
     }
 
     @Test
+    void identificadorDePessoaEnviadoPeloAgenteNaoMudaDeQuemEAConta() throws Exception {
+        String pessoaBia = "\"pessoaId\": \"22222222-2222-4222-8222-222222222222\"";
+
+        confereErro(chama("ana", "contas:ler", "{\"numero\": \"2001-1\", " + pessoaBia + "}"),
+                "Conta não encontrada.\nNenhuma conta da pessoa autenticada tem esse número.");
+        assertThat(texto(chama("ana", "contas:ler", "{\"numero\": \"1001-1\", " + pessoaBia + "}")))
+                .contains("\"1234.56\"");
+    }
+
+    @Test
+    void numeroNoLimiteDeVinteCaracteresEAceito() throws Exception {
+        banco.update("INSERT INTO conta (numero, pessoa_id, tipo, saldo_centavos)"
+                + " VALUES ('123456789012345678-1', '11111111-1111-4111-8111-111111111111', 'corrente', 101)");
+
+        assertThat(texto(chama("ana", "contas:ler", "{\"numero\": \"123456789012345678-1\"}")))
+                .isEqualTo("{\"numero\":\"123456789012345678-1\",\"saldo\":\"1.01\",\"moeda\":\"BRL\"}");
+    }
+
+    @Test
     void ferramentaEParametroSaoDescritosParaOAgente() throws Exception {
         String catalogo = corpo(com(token("ana", "contas:ler"), listarFerramentas()));
         String ferramenta = "$.result.tools[?(@.name == 'ver_saldo')]";
