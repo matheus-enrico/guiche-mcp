@@ -3,6 +3,7 @@ package com.maenrico.app.controller;
 import static com.maenrico.app.controller.ChamadaMcp.com;
 import static com.maenrico.app.controller.ChamadaMcp.listarContas;
 import static com.maenrico.app.controller.ChamadaMcp.listarFerramentas;
+import static com.maenrico.app.controller.ChamadaMcp.verExtrato;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -86,6 +87,23 @@ class TokenRecusadoTests {
     @Test
     void recusaTokenExpirado() throws Exception {
         recusa(valido().issueTime(daqui(-600)).expirationTime(daqui(-300)).build(), CHAVE);
+    }
+
+    @Test
+    void tokenVencidoOuAusenteImpedeContinuarOExtrato() throws Exception {
+        String bom = assinado(valido().claim("scope", "extrato:ler").build(), CHAVE);
+        String primeira = mvc.perform(com(bom, verExtrato("{\"numero\": \"1001-1\", \"limite\": 1}")))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        String codigo = JsonPath.read(JsonPath.<String>read(primeira, "$.result.content[0].text"),
+                "$.codigoContinuacao");
+        String continua = "{\"numero\": \"1001-1\", \"codigoContinuacao\": \"" + codigo + "\"}";
+        JWTClaimsSet vencido = valido().claim("scope", "extrato:ler").issueTime(daqui(-600))
+                .expirationTime(daqui(-300)).build();
+
+        recusaBruto(com(assinado(vencido, CHAVE), verExtrato(continua)));
+        recusaBruto(verExtrato(continua));
+        mvc.perform(com(bom, verExtrato(continua))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.result.isError").value(false));
     }
 
     @Test
