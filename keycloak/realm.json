@@ -127,7 +127,8 @@
       ],
       "fullScopeAllowed": false,
       "optionalClientScopes": [
-        "contas:ler"
+        "contas:ler",
+        "extrato:ler"
       ],
       "protocolMappers": [
         {

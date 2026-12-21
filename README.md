@@ -7,7 +7,10 @@ Servidor MCP de estudo e portfólio. Um agente de IA, como o Claude Code, consul
 ## O que tem aqui
 - `banco/`: o servidor, em Java com Spring AI e PostgreSQL. Atende MCP por Streamable HTTP em `/mcp`.
 - `keycloak/realm.json`: o realm de teste, com os escopos, os clientes e as pessoas inventadas.
-- Ferramentas MCP: `listar_contas`, que lista as contas da pessoa, e `ver_saldo`, que recebe o `numero` de uma delas e devolve o saldo em reais (`{"numero":"1001-1","saldo":"1234.56","moeda":"BRL"}`). As duas pedem o escopo `contas:ler`. O escopo `extrato:ler` já existe para as próximas ferramentas.
+- Ferramentas MCP:
+  - `listar_contas`: lista as contas da pessoa. Pede o escopo `contas:ler`.
+  - `ver_saldo`: recebe o `numero` de uma delas e devolve o saldo em reais (`{"numero":"1001-1","saldo":"1234.56","moeda":"BRL"}`). Pede `contas:ler`.
+  - `ver_extrato`: recebe o `numero` e devolve os lançamentos de um período, do mais recente ao mais antigo. Pede `extrato:ler`. São opcionais `dataInicial` e `dataFinal` (`AAAA-MM-DD`, os dois dias entram; sem elas, os últimos 30 dias, contando hoje) e `limite` (20 se omitido, no máximo 50). `haMais` diz se o período tem mais lançamentos do que os que vieram.
 
 Quem está pedindo sai sempre do token (`sub`), nunca de um identificador enviado pelo agente. O token tem de ter sido feito exatamente para `URL_BANCO + "/mcp"` (Resource Indicators, RFC 8707) e vale 5 minutos. O servidor confere o token sozinho, sem consultar o Keycloak a cada chamada, então uma revogação só pega quando o token vence.
 
@@ -27,8 +30,9 @@ O servidor lê a configuração de variáveis de ambiente, que o `scripts/aplica
 | `URL_BANCO` | Endereço público do servidor, sem barra no fim. Localmente, `http://localhost:8080`. Os metadados e o recurso aceito no token saem daqui, nunca do `Host` do pedido. |
 | `KEYCLOAK_ISSUER` | Endereço do realm, que é o `iss` dos tokens. |
 | `DATABASE_URL` | O PostgreSQL do servidor. |
+| `FUSO` | Opcional. O fuso horário que decide que dia é hoje no extrato. O padrão é `America/Sao_Paulo`. |
 
-Ana e Bia só são carregadas quando `URL_BANCO` aponta para `localhost`. Em produção, elas não existem.
+Ana e Bia, com contas e lançamentos, só são carregadas quando `URL_BANCO` aponta para `localhost`. Em produção, elas não existem. As datas dos lançamentos são relativas ao dia em que o servidor subiu, e cada início as atualiza.
 
 ## Como o Claude Code descobre onde entrar
 1. Uma chamada a `POST /mcp` sem token recebe `401` com `WWW-Authenticate: Bearer resource_metadata="<URL_BANCO>/.well-known/oauth-protected-resource"`.
