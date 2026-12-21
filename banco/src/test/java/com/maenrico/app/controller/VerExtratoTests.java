@@ -153,6 +153,49 @@ class VerExtratoTests {
         assertThat(extrato).contains("\"haMais\":false").doesNotContain("aviso");
     }
 
+    /** O total é o do período; os vizinhos, um dia antes e um depois, não podem contar como mais lançamentos. */
+    @ParameterizedTest
+    @CsvSource({"20, null, 20, false", "21, null, 20, true", "49, 50, 49, false", "50, 50, 50, false",
+        "50, 51, 50, false", "50, 99999999999999999999999, 50, false", "51, 50, 50, true", "51, 51, 50, true"})
+    void soAvisaQuandoOPeriodoTemMaisDoQueVeio(int total, String limite, int quantos, boolean haMais)
+            throws Exception {
+        lancamento(1000, "1001-1", "2026-03-09", "Véspera", 100, "saída");
+        lancamento(1001, "1001-1", "2026-03-11", "Dia seguinte", 100, "saída");
+        for (int id = 1; id <= total; id++) {
+            lancamento(id, "1001-1", "2026-03-10", "Item " + id, 100, "saída");
+        }
+
+        String extrato = extrato("{\"numero\": \"1001-1\", \"dataInicial\": \"2026-03-10\","
+                + " \"dataFinal\": \"2026-03-10\", \"limite\": " + limite + "}");
+
+        assertThat(descricoes(extrato)).hasSize(quantos).doesNotContain("Véspera", "Dia seguinte");
+        assertThat(JsonPath.<Boolean>read(extrato, "$.haMais")).isEqualTo(haMais);
+        assertThat(extrato.contains("\"aviso\"")).isEqualTo(haMais);
+    }
+
+    /** A ordem de gravação e a alfabética são diferentes da esperada, e o corte do limite cai no meio do empate. */
+    @Test
+    void empateDeDataSegueOIdentificadorComoNumeroMesmoNoCorteDoLimite() throws Exception {
+        lancamento(10, "1001-1", "2026-03-10", "Dez", 100, "saída");
+        lancamento(9, "1001-1", "2026-03-10", "Nove", 100, "saída");
+        lancamento(100, "1001-1", "2026-03-10", "Cem", 100, "entrada");
+        lancamento(2, "1001-1", "2026-03-11", "Dois", 100, "saída");
+        lancamento(200, "1001-1", "2026-03-09", "Duzentos", 100, "saída");
+        String periodo = "{\"numero\": \"1001-1\", \"dataInicial\": \"2026-03-09\", \"dataFinal\": \"2026-03-11\"";
+
+        assertThat(descricoes(extrato(periodo + "}"))).containsExactly("Dois", "Cem", "Dez", "Nove", "Duzentos");
+        assertThat(descricoes(extrato(periodo + ", \"limite\": 3}"))).containsExactly("Dois", "Cem", "Dez");
+    }
+
+    @Test
+    void vinteENoveDeFevereiroSoValeEmAnoBissexto() throws Exception {
+        confereDias(extrato("{\"numero\": \"1001-1\", \"dataFinal\": \"2024-02-29\"}"), "2024-01-31", "2024-02-29");
+        confereDias(extrato("{\"numero\": \"1001-1\", \"dataFinal\": \"2024-03-01\"}"), "2024-02-01", "2024-03-01");
+        confereErro(chama("ana", "extrato:ler", "{\"numero\": \"1001-1\", \"dataFinal\": \"2026-02-29\"}"),
+                "Campo dataFinal inválido.\nInforme uma data que exista, no formato AAAA-MM-DD, ou deixe o campo de "
+                        + "fora. Exemplo: 2026-01-31.");
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"0", "-1", "-99999999999999999999999", "1.5", "\"dez\"", "\"10\"", "\"\"", "true",
         "{\"segredo\": 1}", "[10]"})
