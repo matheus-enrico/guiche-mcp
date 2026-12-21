@@ -11,6 +11,7 @@ public class Conta {
     private String numero;
     private UUID pessoaId;
     private String tipo;
+    private long saldoCentavos;
 
     protected Conta() {
     }
@@ -21,5 +22,9 @@ public class Conta {
 
     public String getTipo() {
         return tipo;
+    }
+
+    public long getSaldoCentavos() {
+        return saldoCentavos;
     }
 }

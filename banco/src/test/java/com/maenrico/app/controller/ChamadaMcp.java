@@ -27,6 +27,12 @@ final class ChamadaMcp {
                 {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "listar_contas"}}""");
     }
 
+    static MockHttpServletRequestBuilder verSaldo(String argumentos) {
+        return mcp("""
+                {"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+                 "params": {"name": "ver_saldo", "arguments": %s}}""".formatted(argumentos));
+    }
+
     static MockHttpServletRequestBuilder listarFerramentas() {
         return mcp("""
                 {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}""");
