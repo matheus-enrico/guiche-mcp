@@ -13,6 +13,7 @@
 - decisoes/0001-memoria-no-mesmo-pr.md — por que a memória vai junto com o código (processo, PR)
 - decisoes/0002-identidade-e-dados-ficticios.md — de onde vem o `sub` e quando Ana e Bia são carregadas (Keycloak, dados de exemplo)
 - licoes/2026-12-erros-da-biblioteca-mcp.md — ao criar ou mudar ferramenta MCP, para o erro não vazar detalhe
+- licoes/2026-12-log-repete-o-pedido.md — ao registrar erro ou pôr biblioteca nova, para o log não guardar token nem dado bancário
 
 ## Histórico
 - tarefas/ — um resumo por issue; abra só se a issue citar
