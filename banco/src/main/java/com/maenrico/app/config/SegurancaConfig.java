@@ -2,6 +2,7 @@ package com.maenrico.app.config;
 
 import java.util.List;
 import java.util.UUID;
+import org.springframework.boot.security.oauth2.server.resource.autoconfigure.OAuth2ResourceServerProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.Customizer;
@@ -23,15 +24,20 @@ class SegurancaConfig {
      * pedido. Não dá para desligar: aqui os dois passam a usar o endereço configurado.
      */
     @Bean
-    SecurityFilterChain seguranca(HttpSecurity http, BancoProperties banco) throws Exception {
+    SecurityFilterChain seguranca(HttpSecurity http, BancoProperties banco, OAuth2ResourceServerProperties servidor)
+            throws Exception {
+        String emissor = servidor.getJwt().getIssuerUri();
         BearerTokenAuthenticationEntryPoint recusa = new BearerTokenAuthenticationEntryPoint();
         recusa.setResourceMetadataParameterResolver(pedido -> banco.url() + "/.well-known/oauth-protected-resource");
         return http
                 .authorizeHttpRequests(rotas -> rotas.requestMatchers("/saude").permitAll().anyRequest().authenticated())
-                .oauth2ResourceServer(servidor -> servidor.jwt(Customizer.withDefaults())
+                .oauth2ResourceServer(recurso -> recurso.jwt(Customizer.withDefaults())
                         .authenticationEntryPoint(recusa)
                         .protectedResourceMetadata(metadados -> metadados.protectedResourceMetadataCustomizer(
-                                recurso -> recurso.resource(banco.recurso()))))
+                                metadado -> metadado.resource(banco.recurso())
+                                        .authorizationServer(emissor)
+                                        .scope("contas:ler")
+                                        .scope("extrato:ler"))))
                 .sessionManagement(sessao -> sessao.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 // Sem cookie não há CSRF: a credencial é o token, que o navegador não manda sozinho.
                 .csrf(AbstractHttpConfigurer::disable)
