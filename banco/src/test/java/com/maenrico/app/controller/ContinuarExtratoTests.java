@@ -23,6 +23,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -81,6 +82,7 @@ class ContinuarExtratoTests {
                     + "ver os próximos, repita o pedido com o mesmo numero e este codigoContinuacao.");
             pagina = extrato(", \"limite\": " + limite + continua(pagina));
             vistos.addAll(descricoes(pagina));
+            assertThat(vistos).as("lançamentos repetidos").doesNotHaveDuplicates();
         }
 
         assertThat(vistos).containsExactly("4", "50", "3", "1", "100", "10", "9", "2", "200");
@@ -183,6 +185,78 @@ class ContinuarExtratoTests {
         for (String adulterado : List.of(mesmosBytes, codigo + "A", codigo + "=", codigo + "\\n", " " + codigo,
                 codigo.substring(1), codigo.substring(0, codigo.length() - 1), codigo + codigo)) {
             confereErro(chama(ana, "1001-1", ", \"codigoContinuacao\": \"" + adulterado + "\""), RECUSADO);
+        }
+    }
+
+    /** O limite da página anterior não vale para a seguinte, e o teto de 50 vale em todas. */
+    @ParameterizedTest
+    @CsvSource({"'', 20", "', \"limite\": null', 20", "', \"limite\": 3', 3", "', \"limite\": 51', 50"})
+    void cadaPaginaUsaOLimiteDoProprioPedido(String limite, int quantos) throws Exception {
+        for (int id = 1001; id <= 1060; id++) {
+            lancamento(id, "2026-03-12");
+        }
+        String primeira = extrato(PERIODO + ", \"limite\": 2");
+
+        String segunda = extrato(limite + continua(primeira));
+
+        assertThat(descricoes(primeira)).containsExactly("1060", "1059");
+        assertThat(descricoes(segunda)).hasSize(quantos).startsWith("1058", "1057", "1056");
+        assertThat(JsonPath.<Boolean>read(segunda, "$.haMais")).isTrue();
+    }
+
+    /** O dia vira a cada página, e o que é gravado no dia novo fica fora do período da primeira. */
+    @Test
+    void soComADataInicialOFimContinuaSendoODaPrimeiraPaginaACadaVirada() throws Exception {
+        String inicio = ", \"dataInicial\": \"2026-03-11\"";
+        String primeira = extrato(inicio + ", \"limite\": 2");
+        doReturn(Instant.parse("2026-03-13T03:00:00Z")).when(relogio).instant();
+        lancamento(400, "2026-03-13");
+        String segunda = extrato(inicio + ", \"limite\": 1" + continua(primeira));
+        doReturn(Instant.parse("2026-04-20T03:00:00Z")).when(relogio).instant();
+        String terceira = extrato(continua(segunda));
+
+        assertThat(descricoes(primeira)).containsExactly("4", "50");
+        assertThat(descricoes(segunda)).containsExactly("3");
+        assertThat(descricoes(terceira)).containsExactly("1");
+        confereDias(terceira, "2026-03-11", "2026-03-12");
+        // Hoje já não é o último dia do período: mandar a data nova junto com o código é pedir outro período.
+        confereErro(chama(token("ana", "extrato:ler"), "1001-1",
+                ", \"dataFinal\": \"2026-03-13\"" + continua(segunda)), RECUSADO);
+    }
+
+    @Test
+    void asDatasExtremasDoCalendarioAtravessamAsPaginas() throws Exception {
+        lancamento(500, "9999-12-31");
+        lancamento(501, "9999-12-31");
+        lancamento(502, "0001-01-01");
+        lancamento(503, "0001-01-01");
+        lancamento(504, "1969-12-31");
+        lancamento(505, "1970-01-01");
+        String periodo = ", \"dataInicial\": \"0001-01-01\", \"dataFinal\": \"9999-12-31\"";
+        List<String> vistos = new ArrayList<>();
+
+        String pagina = extrato(periodo + ", \"limite\": 1");
+        vistos.addAll(descricoes(pagina));
+        while (JsonPath.<Boolean>read(pagina, "$.haMais")) {
+            pagina = extrato(periodo + ", \"limite\": 1" + continua(pagina));
+            vistos.addAll(descricoes(pagina));
+            assertThat(vistos).as("lançamentos repetidos").doesNotHaveDuplicates();
+        }
+
+        assertThat(vistos).containsExactly("501", "500", "4", "50", "3", "1", "100", "10", "9", "2", "200", "505",
+                "504", "503", "502");
+        confereDias(pagina, "0001-01-01", "9999-12-31");
+    }
+
+    /** Cada metade é de um código verdadeiro da mesma pessoa e conta. */
+    @Test
+    void codigoEmendadoDeDoisCodigosValidosERecusado() throws Exception {
+        String umaPagina = codigo(extrato(PERIODO + ", \"limite\": 2"));
+        String outroPeriodo = codigo(extrato(", \"dataInicial\": \"2026-03-10\", \"limite\": 2"));
+
+        for (int corte : List.of(11, 22, 32, 43, 60)) {
+            confereErro(chama(token("ana", "extrato:ler"), "1001-1", ", \"codigoContinuacao\": \""
+                    + umaPagina.substring(0, corte) + outroPeriodo.substring(corte) + "\""), RECUSADO);
         }
     }
 
