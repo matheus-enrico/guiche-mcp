@@ -9,6 +9,7 @@ import org.springframework.boot.webmvc.error.ErrorController;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
 
 /**
  * Toda resposta de erro que não sai de uma rota passa por aqui, com qualquer Accept: rota inexistente, pedido que o
@@ -18,7 +19,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 @Controller
 class ErroController implements ErrorController {
 
-    @RequestMapping("/error")
+    /** Todos os métodos, um a um: o erro chega aqui com o método do pedido que falhou, seja qual for. */
+    @RequestMapping(path = "/error", method = {RequestMethod.GET, RequestMethod.HEAD, RequestMethod.POST,
+        RequestMethod.PUT, RequestMethod.PATCH, RequestMethod.DELETE, RequestMethod.OPTIONS, RequestMethod.TRACE})
     void erro(HttpServletRequest pedido, HttpServletResponse resposta) throws IOException {
         // Sem situação é porque pediram /error direto, que não é rota desta aplicação.
         int situacao = pedido.getAttribute(RequestDispatcher.ERROR_STATUS_CODE) instanceof Integer codigo

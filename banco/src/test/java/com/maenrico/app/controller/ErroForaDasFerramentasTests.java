@@ -52,7 +52,8 @@ class ErroForaDasFerramentasTests {
 
     @ParameterizedTest
     @CsvSource({"GET, /nao-existe", "GET, /", "POST, /nao-existe", "GET, /mcp/extra", "GET, /error",
-        "DELETE, /error"})
+        "DELETE, /error", "PUT, /nao-existe", "PATCH, /nao-existe", "OPTIONS, /nao-existe", "PUT, /error",
+        "PATCH, /error", "OPTIONS, /error"})
     void rotaInexistenteRespondeMensagemSimplesEmQualquerAccept(String metodo, String rota) throws Exception {
         String credencial = token("ana", "contas:ler");
 
@@ -94,6 +95,24 @@ class ErroForaDasFerramentasTests {
 
             assertThat(resposta.statusCode()).as(rota).isEqualTo("/mcp".equals(rota) ? 400 : 404);
             confereMensagemSimples(resposta);
+        }
+    }
+
+    /** HEAD não tem corpo. TRACE o Tomcat recusa antes da aplicação, sem o token, e a recusa não diz nada. */
+    @ParameterizedTest
+    @CsvSource({"HEAD, /nao-existe, 404", "HEAD, /error, 404", "TRACE, /nao-existe, 401", "TRACE, /error, 401"})
+    void headETraceNaoExpoemDetalhe(String metodo, String rota, int situacao)
+            throws Exception {
+        String credencial = token("ana", "contas:ler");
+
+        try (HttpClient http = HttpClient.newHttpClient()) {
+            HttpResponse<String> resposta = http.send(HttpRequest.newBuilder(
+                    URI.create("http://localhost:" + porta + rota)).header("Authorization", "Bearer " + credencial)
+                    .header("Accept", "text/html").method(metodo, HttpRequest.BodyPublishers.noBody()).build(),
+                    HttpResponse.BodyHandlers.ofString());
+
+            assertThat(resposta.statusCode()).isEqualTo(situacao);
+            assertThat(resposta.body()).isEmpty();
         }
     }
 
