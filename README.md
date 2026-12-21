@@ -7,7 +7,7 @@ Servidor MCP de estudo e portfólio. Um agente de IA, como o Claude Code, consul
 ## O que tem aqui
 - `banco/`: o servidor, em Java com Spring AI e PostgreSQL. Atende MCP por Streamable HTTP em `/mcp`.
 - `keycloak/realm.json`: o realm de teste, com os escopos, os clientes e as pessoas inventadas.
-- Ferramentas MCP: `listar_contas`, que pede o escopo `contas:ler`. O escopo `extrato:ler` já existe para as próximas ferramentas.
+- Ferramentas MCP: `listar_contas`, que lista as contas da pessoa, e `ver_saldo`, que recebe o `numero` de uma delas e devolve o saldo em reais (`{"numero":"1001-1","saldo":"1234.56","moeda":"BRL"}`). As duas pedem o escopo `contas:ler`. O escopo `extrato:ler` já existe para as próximas ferramentas.
 
 Quem está pedindo sai sempre do token (`sub`), nunca de um identificador enviado pelo agente. O token tem de ter sido feito exatamente para `URL_BANCO + "/mcp"` (Resource Indicators, RFC 8707) e vale 5 minutos. O servidor confere o token sozinho, sem consultar o Keycloak a cada chamada, então uma revogação só pega quando o token vence.
 

@@ -4,8 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.maenrico.app.AppApplication;
+import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.boot.SpringApplication;
@@ -34,6 +36,21 @@ class InicioTests {
         assertThat(banco.queryForList("SELECT numero FROM inicio.conta ORDER BY numero", String.class))
                 .containsExactly("1001-1", "1002-2", "2001-1");
         assertThat(linhas("pessoa")).isEqualTo(2);
+        assertThat(banco.queryForList("SELECT saldo_centavos FROM inicio.conta ORDER BY numero", Long.class))
+                .containsExactly(123_456L, 500_007L, 98_765L);
+    }
+
+    @Test
+    void bancoCriadoAntesDoSaldoGanhaOsSaldosFicticios() {
+        Flyway.configure().dataSource(banco.getDataSource()).schemas("inicio").target("1").load().migrate();
+        banco.update("INSERT INTO inicio.pessoa (id) VALUES ('11111111-1111-4111-8111-111111111111')");
+        banco.update("INSERT INTO inicio.conta (numero, pessoa_id, tipo)"
+                + " VALUES ('1001-1', '11111111-1111-4111-8111-111111111111', 'corrente')");
+
+        sobe("http://localhost:8080").close();
+
+        assertThat(banco.queryForObject("SELECT saldo_centavos FROM inicio.conta WHERE numero = '1001-1'", Long.class))
+                .isEqualTo(123_456L);
     }
 
     @ParameterizedTest

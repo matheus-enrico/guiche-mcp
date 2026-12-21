@@ -88,9 +88,9 @@ class ListarContasTests {
         String catalogo = corpo(com(token, listarFerramentas()));
 
         List<String> nomes = JsonPath.read(catalogo, "$.result.tools[*].name");
-        Map<String, Object> propriedades = JsonPath.read(catalogo, "$.result.tools[0].inputSchema.properties");
-        assertThat(nomes).containsExactly("listar_contas");
-        assertThat(propriedades).isEmpty();
+        List<Map<String, Object>> propriedades = JsonPath.read(catalogo, "$.result.tools[?(@.name == 'listar_contas')].inputSchema.properties");
+        assertThat(nomes).containsExactlyInAnyOrder("listar_contas", "ver_saldo");
+        assertThat(propriedades).containsExactly(Map.of());
         assertThat(texto(com(token, listarContasSemArgumentos()))).isEqualTo(CONTAS_DE_ANA);
     }
 

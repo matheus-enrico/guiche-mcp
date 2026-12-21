@@ -50,6 +50,12 @@ class PedidoMalformadoTests {
                 + " \"params\": {\"name\": \"listar_contas\", \"arguments\": [\"segredo\"]}}",
         "{\"jsonrpc\": \"2.0\", \"id\": 1, \"method\": \"tools/call\","
                 + " \"params\": {\"name\": \"listar_contas\", \"arguments\": 123}}",
+        "{\"jsonrpc\": \"2.0\", \"id\": 1, \"method\": \"tools/call\","
+                + " \"params\": {\"name\": \"ver_saldo\", \"arguments\": \"segredo\"}}",
+        "{\"jsonrpc\": \"2.0\", \"id\": 1, \"method\": \"tools/call\","
+                + " \"params\": {\"name\": \"ver_saldo\", \"arguments\": [\"segredo\"]}}",
+        "{\"jsonrpc\": \"2.0\", \"id\": 1, \"method\": \"tools/call\","
+                + " \"params\": {\"name\": \"ver_saldo\", \"arguments\": 123}}",
         "{\"jsonrpc\": \"2.0\", \"id\": 1, \"method\": \"tools/call\", \"params\": {\"name\": \"segredo\"}}",
         "{\"jsonrpc\": \"2.0\", \"id\": 1, \"method\": \"initialize\", \"params\": null}",
         "{\"jsonrpc\": \"2.0\", \"id\": 1, \"method\": \"initialize\", \"params\": \"segredo\"}",
