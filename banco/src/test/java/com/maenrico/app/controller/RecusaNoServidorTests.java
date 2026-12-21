@@ -102,7 +102,8 @@ class RecusaNoServidorTests {
     }
 
     @ParameterizedTest
-    @CsvSource({"OPTIONS, /nao-existe", "PUT, /mcp", "PATCH, /nao-existe", "OPTIONS, /error"})
+    @CsvSource({"OPTIONS, /nao-existe", "PUT, /mcp", "PATCH, /nao-existe", "OPTIONS, /error", "PROPFIND, /nao-existe",
+        "PROPFIND, /error", "FOO, /mcp", "MKCOL, /"})
     void outrosMetodosNaoExpoemDetalhe(String metodo, String rota) throws Exception {
         HttpResponse<String> resposta = pede(metodo, rota, token("ana", "contas:ler"), "*/*", "application/json",
                 "{}");
